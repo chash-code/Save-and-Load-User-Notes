@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>L0 - Save and Load User Notes</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+            padding: 40px;
+            max-width: 600px;
+            width: 100%;
+        }
+
+        h1 {
+            color: #333;
+            text-align: center;
+            margin-bottom: 10px;
+            font-size: 28px;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #666;
+            margin-bottom: 30px;
+            font-size: 14px;
+        }
+
+        textarea {
+            width: 100%;
+            min-height: 200px;
+            padding: 15px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 16px;
+            font-family: inherit;
+            resize: vertical;
+            transition: border-color 0.3s;
+            margin-bottom: 20px;
+        }
+
+        textarea:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .button-group {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        button {
+            flex: 1;
+            min-width: 150px;
+            padding: 12px 24px;
+            font-size: 16px;
+            font-weight: 600;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        #saveBtn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        #saveBtn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        #loadBtn {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            color: white;
+        }
+
+        #loadBtn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(245, 87, 108, 0.4);
+        }
+
+        #clearBtn {
+            background: linear-gradient(135deg, #fa709a 0%, #fee140 100%);
+            color: white;
+        }
+
+        #clearBtn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(250, 112, 154, 0.4);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        .message {
+            margin-top: 15px;
+            padding: 12px;
+            border-radius: 8px;
+            text-align: center;
+            font-weight: 500;
+            display: none;
+        }
+
+        .message.success {
+            background-color: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+
+        .message.error {
+            background-color: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+
+        .message.info {
+            background-color: #d1ecf1;
+            color: #0c5460;
+            border: 1px solid #bee5eb;
+        }
+
+        .message.show {
+            display: block;
+            animation: slideIn 0.3s ease-out;
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(-10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .char-count {
+            text-align: right;
+            color: #999;
+            font-size: 12px;
+            margin-top: -15px;
+            margin-bottom: 15px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1> 📄 My Notes</h1>
+        <p class="subtitle">Your notes are automatically saved to your browser</p>
+        
+        <!-- Text area for entering notes -->
+        <textarea 
+            id="notesArea" 
+            placeholder="Start typing your notes here...&#10;&#10;Your notes will be saved automatically in localStorage and will persist even after you close the browser!">
+        </textarea>
+        
+        <!-- Character count display -->
+        <div class="char-count">
+            <span id="charCount">0</span> characters
+        </div>
+
+        <!-- Button group for all actions -->
+        <div class="button-group">
+            <button id="saveBtn"> 📝Save Notes</button>
+            <button id="loadBtn">📂 Load Notes</button>
+            <button id="clearBtn">🗑️ Clear Notes</button>
+        </div>
+
+        <!-- Message display area -->
+        <div id="message" class="message"></div>
+    </div>
+
+    <script>
+        // Get references to all DOM elements
+        const notesArea = document.getElementById('notesArea');
+        const saveBtn = document.getElementById('saveBtn');
+        const loadBtn = document.getElementById('loadBtn');
+        const clearBtn = document.getElementById('clearBtn');
+        const messageDiv = document.getElementById('message');
+        const charCount = document.getElementById('charCount');
+
+        // Key name for localStorage
+        const STORAGE_KEY = 'userNotes';
+
+        /**
+         * Display a message to the user
+         * @chash {string} text - The message text to display
+         * @chash {string} type - The type of message (success, error, info)
+         */
+        function showMessage(text, type) {
+            messageDiv.textContent = text;
+            messageDiv.className = `message ${type} show`;
+            
+            // Hide message after 3 seconds
+            setTimeout(() => {
+                messageDiv.classList.remove('show');
+            }, 3000);
+        }
+
+        /**
+         * Update character count display
+         */
+        function updateCharCount() {
+            charCount.textContent = notesArea.value.length;
+        }
+
+        /**
+         * Save notes to localStorage
+         * Validates that notes are not empty before saving
+         */
+        function saveNotes() {
+            // Get the text from the textarea
+            const notes = notesArea.value.trim();
+            
+            // Validate: Check if notes are empty
+            if (notes === '') {
+                showMessage('⚠️ Cannot save empty notes! Please enter some text.', 'error');
+                return;
+            }
+            
+            // Save to localStorage
+            localStorage.setItem(STORAGE_KEY, notes);
+            showMessage('✅ Notes saved successfully!', 'success');
+        }
+
+        /**
+         * Load notes from localStorage
+         * Automatically checks localStorage and displays saved notes if they exist
+         */
+        function loadNotes() {
+            // Retrieve notes from localStorage
+            const savedNotes = localStorage.getItem(STORAGE_KEY);
+            
+            // Check if notes exist in localStorage
+            if (savedNotes) {
+                notesArea.value = savedNotes;
+                updateCharCount();
+                showMessage('✅ Notes loaded successfully!', 'success');
+            } else {
+                showMessage('ℹ️ No saved notes found.', 'info');
+            }
+        }
+
+        /**
+         * Clear notes from both textarea and localStorage
+         * Asks for confirmation before deleting
+         */
+        function clearNotes() {
+            // Confirm before clearing
+            const confirmed = confirm('Are you sure you want to delete all saved notes? This action cannot be undone.');
+            
+            if (confirmed) {
+                // Clear textarea
+                notesArea.value = '';
+                
+                // Remove from localStorage
+                localStorage.removeItem(STORAGE_KEY);
+                
+                updateCharCount();
+                showMessage('🗑️ Notes cleared successfully!', 'success');
+            }
+        }
+
+        /**
+         * Initialize the application
+         * Automatically load saved notes when page loads
+         */
+        function init() {
+            // On page load, automatically check localStorage for saved notes
+            const savedNotes = localStorage.getItem(STORAGE_KEY);
+            
+            if (savedNotes) {
+                notesArea.value = savedNotes;
+                updateCharCount();
+            }
+        }
+
+        // Event Listeners
+        // Save button click event
+        saveBtn.addEventListener('click', saveNotes);
+
+        // Load button click event
+        loadBtn.addEventListener('click', loadNotes);
+
+        // Clear button click event
+        clearBtn.addEventListener('click', clearNotes);
+
+        // Update character count as user types
+        notesArea.addEventListener('input', updateCharCount);
+
+        // Optional: Auto-save on input (after user stops typing for 1 second)
+        let autoSaveTimeout;
+        notesArea.addEventListener('input', () => {
+            clearTimeout(autoSaveTimeout);
+            autoSaveTimeout = setTimeout(() => {
+                if (notesArea.value.trim() !== '') {
+                    localStorage.setItem(STORAGE_KEY, notesArea.value);
+                }
+            }, 1000);
+        });
+
+        // Initialize the application when page loads
+        window.addEventListener('load', init);
+    </script>
+</body>
+</html>
